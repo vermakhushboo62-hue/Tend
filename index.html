@@ -1080,14 +1080,42 @@ function suggestions(s){
   return out.filter(([a]) => !hiddenArea(a));
 }
 function bar(label, val, max, area){ return `<div class="bar"><span>${esc(label)}</span><span class="track"><i style="width:${max ? Math.max(2, val / max * 100) : 0}%;${C(area)}"></i></span><span class="num muted">${fmtMin(val)}</span></div>`; }
+// weekly-and-longer tasks whose latest turn has passed without being done (or skipped)
+const CYCLE_GROUPS = [["Weekly", 3, 13], ["Every 2 weeks", 14, 20], ["Monthly", 21, 45], ["Every few months", 46, 200], ["Yearly", 201, 1e9]];
+function backlog(){
+  const t0 = today(), since = M().startedOn || t0, out = [];
+  TASKS().filter(t => t.freq >= 3 && !(t.freq === 1)).forEach(t => {
+    let occ = null;
+    for (let k = 0; k <= Math.min(t.freq, 400); k++){ const d = addDays(t0, -k); if (d < since) break; if (occEff(t, d) && !isOff(d)){ occ = d; break; } }
+    if (!occ) return;
+    const early = addDays(occ, -Math.min(3, t.freq - 1)), done = LOGS().some(l => l.task === t.id && l.date >= early && l.date <= t0);
+    const nextAfter = nextOcc(t, addDays(t0, 1));
+    if (!done && occ < t0) out.push({t, due:occ, late:diffDays(t0, occ), next:nextAfter});
+  });
+  return out.sort((a, b) => b.late - a.late || b.t.min - a.t.min);
+}
+function backlogCard(){
+  const bl = backlog(); if (!bl.length) return `<section class="card" style="${C("ok")}"><h3><span class="t"><i class="dot" style="background:var(--ok)"></i>Still to do</span></h3><div class="small" style="color:var(--ok);font-weight:700">Nothing weekly or monthly is waiting. You're all caught up.</div></section>`;
+  const total = bl.reduce((a, x) => a + x.t.min, 0), counted = bl.filter(x => x.t.counts).reduce((a, x) => a + x.t.min, 0);
+  const groups = CYCLE_GROUPS.map(([name, lo, hi]) => [name, bl.filter(x => x.t.freq >= lo && x.t.freq <= hi)]).filter(([, xs]) => xs.length);
+  return `<section class="card"><h3><span class="t"><i class="dot" style="${C("home")}"></i>Still to do</span><span class="small muted">${plural(bl.length, "task")} · ${fmtMin(total)}</span></h3>
+    <p class="small muted" style="margin:0">Weekly, monthly and longer jobs whose turn has passed without being done. ${counted ? `${fmtMin(counted)} of it counts toward your ${M().cap}-hour limit, so spread it over a few days.` : ""} Skip anything that can simply wait for its next turn.</p>
+    ${groups.map(([name, xs]) => `<div class="stack" style="gap:2px"><h4 style="margin:6px 0 0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">${name}</h4>
+      <ul class="list">${xs.map(x => `<li style="${C(x.t.area)}"><span class="lbl"><span class="row" style="gap:6px;flex-wrap:nowrap"><i class="dot"></i><b>${esc(x.t.label)}</b></span>
+        <span class="small muted">due ${fmtDate(x.due)} · ${x.late === 1 ? "yesterday" : plural(x.late, "day") + " ago"} · ${x.t.min} min${x.next ? ` · next turn ${fmtDate(x.next)}` : ""}</span></span>
+        <span class="acts"><button type="button" class="ghost" data-act="skip" data-v="${x.t.id}">Skip</button><button type="button" data-act="tick" data-v="${x.t.id}" data-min="${x.t.min}">Done</button></span></li>`).join("")}</ul></div>`).join("")}
+  </section>`;
+}
 function viewInsights(){
   if (!LOGS().length) return `${head("Insights", "Where your time goes, how steady your routines are, and what to adjust.")}
+    <div class="stack">${backlogCard()}
     <div class="empty" style="max-width:560px"><b style="color:var(--fg)">Insights appear once you've ticked off a few days.</b>Every tick records its minutes, so Tend can compare what you planned with what happened.
-    <div class="row"><button type="button" class="primary" data-act="tab" data-v="today">Go to Today</button><button type="button" data-act="demo-on">Preview with example data</button></div></div>`;
+    <div class="row"><button type="button" class="primary" data-act="tab" data-v="today">Go to Today</button><button type="button" data-act="demo-on">Preview with example data</button></div></div></div>`;
   const s = stats(S.range), maxA = Math.max(...Object.values(s.byArea), 1), maxP = Math.max(...Object.values(s.byPart), 1);
   const top = Object.values(s.byTask).sort((a, b) => b.min - a.min).slice(0, 10), sugg = suggestions(s), shown = S.allSugg ? sugg : sugg.slice(0, 3);
   return `${head("Insights", `Your last ${S.range} days.`, `<div class="row">${[7, 30].map(n => `<button type="button" class="${S.range === n ? "primary" : ""}" data-act="range" data-v="${n}">${n} days</button>`).join("")}${S.demo ? "" : `<button type="button" class="ghost" data-act="demo-on">Example data</button>`}</div>`)}
   <div class="stack">
+  ${backlogCard()}
   <div class="tiles">
     <div class="tile"><span class="k">Counted a day</span><span class="big num">${fmtMin(s.avgCounted)}</span><span class="small muted">limit ${M().cap} h</span></div>
     <div class="tile"><span class="k">Days over limit</span><span class="big num">${s.overCap}</span><span class="small muted">of ${S.range}</span></div>
