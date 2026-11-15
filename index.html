@@ -140,6 +140,8 @@ textarea{width:100%;resize:vertical}
 .optcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
 .optcol{display:grid;gap:8px;align-content:start}
 .optcol h4{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--kitchen)}
+.optcol.red h4,.meals th.rg-r{color:var(--over)} .optcol.green h4,.meals th.rg-g{color:var(--ok)}
+.optcol.red .optchip{background:color-mix(in srgb,var(--over) 12%,transparent)} .optcol.green .optchip{background:color-mix(in srgb,var(--ok) 14%,transparent)}
 .optchips{display:flex;flex-wrap:wrap;gap:6px}
 .optchip{display:inline-flex;align-items:center;gap:2px;padding:3px 4px 3px 10px;border-radius:999px;background:color-mix(in srgb,var(--kitchen) 12%,transparent);font-size:13px}
 .optchip button{border:0;background:none;padding:0 6px;color:var(--muted);font-size:15px}
@@ -214,7 +216,7 @@ button.listname{border:0;background:none;padding:0;font:inherit;font-family:var(
 details.theme{border-top:1px dashed var(--line);padding-top:10px;margin-top:6px}
 details.theme summary{cursor:pointer;padding:4px 0}
 .meals{overflow-x:auto}
-.meals table{border-collapse:collapse;width:100%;min-width:560px;font-size:13px}
+.meals table{border-collapse:collapse;width:100%;min-width:820px;font-size:13px}
 .meals th{text-align:left;color:var(--muted);font-weight:700;padding:4px 6px}
 .meals td{padding:3px} .meals td input{width:100%}
 .meals tr.today th{color:var(--kitchen)}
@@ -651,6 +653,15 @@ function currentStack(groups){
   const unfinished = STACKS.filter(s => (groups[s.id] || []).some(it => !doneOn(it.kind === "prep" ? it.t.id + ":prep" : it.t.id, today())));
   return (unfinished.find(s => h >= s.from && h < s.to) || unfinished.find(s => h < s.to) || unfinished[0] || {}).id;
 }
+function rgCard(date){
+  const m = M(), day = DAYS[wd(date)], plan = m.meals[day] || {}, done = (m.rg || {})[date] || {}, opts = mealOpts();
+  const n = done.R && done.G ? 2 : done.R || done.G ? 1 : 0;
+  const idea = k => { const o = opts[k]; return o.length ? o[(diffDays(date, "2026-01-01") * (k === "R" ? 3 : 7)) % o.length] : ""; };
+  const row = k => { const what = plan[k] || idea(k), on = !!done[k];
+    return `<button type="button" class="check ${on ? "on" : ""}" style="--c:var(${k === "R" ? "--over" : "--ok"})" data-act="rg" data-v="${k}" aria-pressed="${on}"><span class="box">${on ? "✓" : ""}</span><span class="nm">${MEAL_NAMES[k]}: ${esc(what) || `anything ${k === "R" ? "red" : "green"}`}${plan[k] ? "" : `<small>idea for today, any ${k === "R" ? "red" : "green"} counts</small>`}<small class="why">→ ${RG_WHY[k]}</small></span></button>`; };
+  return `<section class="card"><h3><span class="t"><i class="dot" style="background:var(--over)"></i><i class="dot" style="background:var(--ok);margin-left:-4px"></i>Today's red + green</span><span class="small muted">${n}/2</span></h3>
+    <div class="checks">${row("R")}${row("G")}</div></section>`;
+}
 function waterCheer(before, after){ if (after <= before) return; const g = M().waterGoal;
   toast(after >= g && before < g ? "Water goal reached. Glowing skin unlocked." : "Another glass → glowing skin."); }
 function waterCard(){
@@ -689,7 +700,7 @@ function viewToday(){
     <div class="grid">
       <div class="stack">${stacks || `<div class="empty">Nothing planned today.</div>`}</div>
       <div class="stack">
-        ${hiddenArea("temple") ? "" : waterCard()}
+        ${hiddenArea("temple") ? "" : waterCard() + rgCard(date)}
         <section class="card"><h3><span class="t"><i class="dot" style="${C("mind")}"></i>Also today</span><span class="small muted">${plural(also.length, "item")}</span></h3>
           ${also.length ? `<div class="checks">${also.sort((a, b) => (a.kind === "prep" ? -1 : 0) - (b.kind === "prep" ? -1 : 0)).map(it => moveRow(it, date)).join("")}</div>` : `<div class="empty">No weekly or monthly jobs today. Enjoy the lighter day.</div>`}</section>
         ${pickCard(p)}
@@ -741,7 +752,7 @@ function viewTodaySimple(date, p, groups, also, carry){
         ${list.length ? `<div class="checks">${list.map(row).join("")}</div>` : `<div class="empty">Nothing extra today. A free day.</div>`}
         ${done === list.length && list.length ? `<div class="small" style="color:var(--ok);font-weight:700">All done for today.</div>` : ""}</section>
       <div class="stack">
-        ${hiddenArea("temple") ? "" : waterCard()}
+        ${hiddenArea("temple") ? "" : waterCard() + rgCard(date)}
         ${carry.length ? `<section class="card"><h3><span class="t"><i class="dot" style="${C("home")}"></i>Still open from earlier</span></h3>
           <ul class="list">${carry.map(({t, from}) => `<li><span class="lbl"><b>${esc(t.label)}</b><span class="small muted">planned ${fmtDate(from)} · ${t.min} min</span></span><span class="acts"><button type="button" class="ghost" data-act="skip" data-v="${t.id}">Skip this time</button><button type="button" data-act="tick" data-v="${t.id}" data-min="${t.min}">Done</button></span></li>`).join("")}</ul></section>` : ""}
         ${pickCard(p, true)}
@@ -771,7 +782,7 @@ function viewOff(date, p){
     <button type="button" data-act="off-end">Switch Tend back on today</button></div></section>
   <div class="grid">
     ${p.items.length ? `<section class="card"><h3><span class="t"><i class="dot" style="${C("temple")}"></i>Still on today</span></h3><div class="checks">${p.items.map(it => checkItem(it, date)).join("")}</div></section>` : ""}
-    ${hiddenArea("temple") ? "" : waterCard()}
+    ${hiddenArea("temple") ? "" : waterCard() + rgCard(date)}
     ${later.length ? `<section class="card"><h3><span class="t"><i class="dot" style="${C("mind")}"></i>Skipped today</span></h3>
       <p class="small muted" style="margin:0">These simply come round again on their next date. Move one if it really can't wait.</p>
       <ul class="list">${later.map(x => `<li><span class="lbl"><b>${esc(x.t.label)}</b><span class="small muted">${x.min} min</span></span><button type="button" class="ghost" data-act="off-move" data-v="${x.t.id}" data-from="${x.from || date}">Do it on ${fmtDate(addDays(until, 1))}</button></li>`).join("")}</ul></section>` : ""}
@@ -845,12 +856,19 @@ function viewPlan(){
   </div></div>`;
 }
 
-const MEAL_NAMES = {B:"Breakfast", L:"Lunch", D:"Dinner"};
+const MEAL_NAMES = {B:"Breakfast", L:"Lunch", D:"Dinner", R:"Red", G:"Green"};
+const MK = ["B","L","D","R","G"];
+// one red and one green thing a day
+const RG_DEFAULT = {
+  R:["Beetroot salad","Pomegranate","Tomato salad","Red bell pepper","Watermelon","Strawberries","Red apple","Carrot-beet juice","Red cabbage slaw","Rajma"],
+  G:["Spinach (palak)","Methi","Broccoli","Cucumber salad","Green peas","Lauki","Bhindi","Moong sprouts","Mint-coriander chutney","Kiwi","Green apple"]};
+const RG_WHY = {R:"antioxidants for glowing skin", G:"iron, fibre and steady energy"};
+function mealOpts(){ const m = M(); m.mealOptions = m.mealOptions || {}; MK.forEach(k => { if (!Array.isArray(m.mealOptions[k])) m.mealOptions[k] = RG_DEFAULT[k] ? RG_DEFAULT[k].slice() : []; }); return m.mealOptions; }
 // pick a dish for each empty (or every) day: no repeats inside the week while options last, avoid last week's picks, never the same dish two days running
 function suggestMenu(all){
-  const m = M(), opts = m.mealOptions || {B:[], L:[], D:[]};
-  if (all) m.lastMenu = {B:DAYS.map(d => m.meals[d]?.B).filter(Boolean), L:DAYS.map(d => m.meals[d]?.L).filter(Boolean), D:DAYS.map(d => m.meals[d]?.D).filter(Boolean)};
-  ["B","L","D"].forEach(k => { const pool = opts[k] || []; if (!pool.length) return;
+  const m = M(), opts = mealOpts();
+  if (all) m.lastMenu = Object.fromEntries(MK.map(k => [k, DAYS.map(d => m.meals[d]?.[k]).filter(Boolean)]));
+  MK.forEach(k => { const pool = opts[k] || []; if (!pool.length) return;
     const last = new Set((m.lastMenu || {})[k] || []);
     const used = new Set(all ? [] : DAYS.map(d => m.meals[d]?.[k]).filter(Boolean));
     DAYS.forEach((d, i) => { m.meals[d] = m.meals[d] || {}; if (!all && m.meals[d][k]) return;
@@ -882,15 +900,15 @@ function taskEditor(t){
   </form>`;
 }
 function viewKitchen(){
-  const m = M(), td = DAYS[wd(today())], wk = addDays(today(), -wd(today())), opts = m.mealOptions || {B:[], L:[], D:[]};
-  const nOpts = opts.B.length + opts.L.length + opts.D.length;
-  const picks = ["B","L","D"].map(k => { const by = {}; DAYS.forEach(d => { const x = m.meals[d]?.[k]; if (x) (by[x] = by[x] || []).push(d); });
+  const m = M(), td = DAYS[wd(today())], wk = addDays(today(), -wd(today())), opts = mealOpts();
+  const nOpts = MK.reduce((a, k) => a + opts[k].length, 0);
+  const picks = MK.map(k => { const by = {}; DAYS.forEach(d => { const x = m.meals[d]?.[k]; if (x) (by[x] = by[x] || []).push(d); });
     const rows = Object.entries(by); return rows.length ? `<div><h4>${MEAL_NAMES[k]}</h4><ul class="list">${rows.map(([x, ds]) => `<li><span class="lbl"><b>${esc(x)}</b></span><span class="small muted">${ds.length > 1 ? ds.length + "× · " : ""}${ds.join(", ")}</span></li>`).join("")}</ul></div>` : ""; }).join("");
-  return `${head("Kitchen", "Add the dishes you like to cook, let Tend suggest the week, then shop for exactly those on Saturday.")}
+  return `${head("Kitchen", "Add the dishes you like to cook, let Tend suggest the week with one red and one green thing every day, then shop for exactly those on Saturday.")}
   <div class="stack">
   <section class="card"><h3><span class="t"><i class="dot" style="${C("kitchen")}"></i>My meal options</span><span class="small muted">${nOpts} dishes</span></h3>
     <p class="small muted" style="margin:0">Type a dish and press Add. To add several at once, separate them with commas, like "Poha, Upma, Idli". Tap a dish to rename it.</p>
-    <div class="optcols">${["B","L","D"].map(k => `<div class="optcol"><h4>${MEAL_NAMES[k]} · ${opts[k].length}</h4>
+    <div class="optcols">${MK.map(k => `<div class="optcol ${k === "R" ? "red" : k === "G" ? "green" : ""}"><h4>${MEAL_NAMES[k]}${k === "R" || k === "G" ? " thing a day" : ""} · ${opts[k].length}</h4>
       <div class="optchips">${opts[k].map((x, i) => S.editOpt && S.editOpt.k === k && S.editOpt.i === i
         ? `<form class="inline" data-form="opt-rename" data-k="${k}" data-i="${i}" style="width:100%"><input id="optedit" name="t" value="${esc(x)}" aria-label="Edit ${esc(x)}" required><button type="submit" class="primary">Save</button><button type="button" class="ghost" data-act="opt-edit-cancel">Cancel</button></form>`
         : `<span class="optchip"><button type="button" class="optname" data-act="opt-edit" data-k="${k}" data-v="${i}" aria-label="Edit ${esc(x)}">${esc(x)}</button><button type="button" data-act="opt-del" data-k="${k}" data-v="${i}" aria-label="Remove ${esc(x)}">×</button></span>`).join("") || `<span class="small muted">No ${MEAL_NAMES[k].toLowerCase()} options yet</span>`}</div>
@@ -898,8 +916,8 @@ function viewKitchen(){
   <div class="grid wide">
     <section class="card"><h3><span class="t"><i class="dot" style="${C("kitchen")}"></i>This week's menu</span><span class="row" style="gap:6px"><button type="button" data-act="suggest" data-v="empty" ${nOpts ? "" : "disabled"}>Fill empty days</button><button type="button" class="primary" data-act="suggest" data-v="all" ${nOpts ? "" : "disabled"}>Suggest a new week</button></span></h3>
       <p class="small muted" style="margin:0">${nOpts ? "Suggestions avoid repeating a dish within the week and skip last week's picks when there are enough options. Tap ↻ to swap one meal, or type over it." : "Add a few meal options above and Tend can suggest the whole week for you."}</p>
-      <div class="meals"><table><thead><tr><th></th><th>Breakfast</th><th>Lunch</th><th>Dinner</th></tr></thead><tbody>
-      ${DAYS.map(d => `<tr class="${d === td ? "today" : ""}"><th>${d}</th>${["B","L","D"].map(k => `<td data-l="${MEAL_NAMES[k]}"><span class="cellwrap"><input style="flex:1;min-width:0" id="meal-${d}-${k}" data-field="meal" data-d="${d}" data-k="${k}" value="${esc(m.meals[d]?.[k])}" aria-label="${d} ${MEAL_NAMES[k]}">${opts[k].length ? `<button type="button" data-act="reroll" data-d="${d}" data-k="${k}" aria-label="Swap ${d} ${MEAL_NAMES[k]}">↻</button>` : ""}</span></td>`).join("")}</tr>`).join("")}
+      <div class="meals"><table><thead><tr><th></th><th>Breakfast</th><th>Lunch</th><th>Dinner</th><th class="rg-r">Red</th><th class="rg-g">Green</th></tr></thead><tbody>
+      ${DAYS.map(d => `<tr class="${d === td ? "today" : ""}"><th>${d}</th>${MK.map(k => `<td data-l="${MEAL_NAMES[k]}"><span class="cellwrap"><input style="flex:1;min-width:0" id="meal-${d}-${k}" data-field="meal" data-d="${d}" data-k="${k}" value="${esc(m.meals[d]?.[k])}" aria-label="${d} ${MEAL_NAMES[k]}">${opts[k].length ? `<button type="button" data-act="reroll" data-d="${d}" data-k="${k}" aria-label="Swap ${d} ${MEAL_NAMES[k]}">↻</button>` : ""}</span></td>`).join("")}</tr>`).join("")}
       </tbody></table></div></section>
     <div class="stack">
       <section class="card"><h3><span class="t"><i class="dot" style="${C("kitchen")}"></i>What you're cooking this week</span></h3>
@@ -1209,6 +1227,9 @@ document.addEventListener("click", e => {
       const cut = addDays(d, -100); Object.keys(m.water).forEach(k => { if (k < cut) delete m.water[k]; }); saveMain(); break; }
     case "wday": S.weekDay = +v; draw(); break;
     case "pickday": S.pickDay = +v; draw(); break;
+    case "rg": { const d = today(); m.rg = m.rg || {}; const cur = m.rg[d] = m.rg[d] || {}; cur[v] = !cur[v];
+      const cut = addDays(d, -100); Object.keys(m.rg).forEach(k => { if (k < cut) delete m.rg[k]; });
+      if (cur[v]) toast(cur.R && cur.G ? "Red and green both done. Nice colourful day." : `Done! That's ${RG_WHY[v]}.`); saveMain(); break; }
     case "pday": { m.period = m.period || {}; const nx = FLOW[(FLOW.indexOf(m.period[v] || "") + 1) % 4]; if (nx) m.period[v] = nx; else delete m.period[v]; saveMain(); break; }
     case "pmonth": { const mk = m.periodMonth || today().slice(0, 7), dt = new Date(+mk.slice(0, 4), +mk.slice(5, 7) - 1 + (+v), 1); m.periodMonth = `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}`; saveMain(); break; }
     case "cell": { const d = b.dataset.d, ex = doneOn(v, d); if (ex) removeLog(ex.id, true);
@@ -1327,7 +1348,7 @@ document.addEventListener("submit", e => {
     const st = STACKS.find(x => x.id === fd.get("stack")) || STACKS[0];
     m.custom = m.custom || []; fresh(); m.custom.push({id:"c" + uidGen(), label, area:st.area, stack:st.id, freq:1, min:Math.max(1, +fd.get("min") || 5), always:!!fd.get("always")});
     toast(`Added ${label} to ${st.label}.`); }
-  else if (k === "opt" && t){ const key = form.dataset.k; m.mealOptions = m.mealOptions || {B:[], L:[], D:[]};
+  else if (k === "opt" && t){ const key = form.dataset.k; mealOpts();
     const list = m.mealOptions[key], add = String(fd.get("t")).split(",").map(x => x.trim().slice(0, 60)).filter(x => x && !list.some(y => y.toLowerCase() === x.toLowerCase()));
     list.push(...add); toast(add.length ? `Added ${add.length} ${MEAL_NAMES[key].toLowerCase()} option${add.length === 1 ? "" : "s"}.` : "Already in your list."); }
   else if (k === "host-item" && t){ const ev = curEvent(); ev.custom = ev.custom || []; ev.custom.push({id:uidGen(), sec:form.dataset.k, t}); }
