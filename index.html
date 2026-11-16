@@ -21,6 +21,7 @@
 /* Layout: one-column app shell with a sticky tab bar; Today is a stack of routine cards in time order, Week a day-by-day load view against the 4-hour limit */
 :root{
   --bg:#f4f5f1; --surface:#ffffff; --sunk:#eceee8; --fg:#1f2421; --muted:#5d665f; --line:#d9ddd5;
+  --orange:#d9731c; --purple:#7a4fb0; --white:#8a8f86;
   --temple:#2f7d6b; --mind:#4d5bb5; --quest:#2f6fa0; --kitchen:#b0532c; --home:#a8721a; --garden:#5f7f12; --play:#b04a6a;
   --over:#b8432f; --soon:#a8721a; --ok:#2f7d6b; --on-accent:#ffffff;
   --heat0:#e6ece4; --heat1:#bfdccf; --heat2:#7fbfa9; --heat3:#3f9a80; --heat4:#b8432f;
@@ -29,11 +30,13 @@
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#141715; --surface:#1c201d; --sunk:#232825; --fg:#e8ebe6; --muted:#9aa49d; --line:#323834;
+  --orange:#f0a058; --purple:#b394e8; --white:#c9cdc5;
   --temple:#5cc0a6; --mind:#8e9af0; --quest:#78b2e0; --kitchen:#ee9068; --home:#e0a94a; --garden:#a8c95a; --play:#e27f9d;
   --over:#f08a74; --soon:#e0a94a; --ok:#5cc0a6; --on-accent:#141715;
   --heat0:#232825; --heat1:#1f4a3e; --heat2:#2c6f5c; --heat3:#3f9a80; --heat4:#a8453a; color-scheme:dark }}
 :root[data-theme="dark"]{
   --bg:#141715; --surface:#1c201d; --sunk:#232825; --fg:#e8ebe6; --muted:#9aa49d; --line:#323834;
+  --orange:#f0a058; --purple:#b394e8; --white:#c9cdc5;
   --temple:#5cc0a6; --mind:#8e9af0; --quest:#78b2e0; --kitchen:#ee9068; --home:#e0a94a; --garden:#a8c95a; --play:#e27f9d;
   --over:#f08a74; --soon:#e0a94a; --ok:#5cc0a6; --on-accent:#141715;
   --heat0:#232825; --heat1:#1f4a3e; --heat2:#2c6f5c; --heat3:#3f9a80; --heat4:#a8453a; color-scheme:dark }
@@ -140,8 +143,10 @@ textarea{width:100%;resize:vertical}
 .optcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
 .optcol{display:grid;gap:8px;align-content:start}
 .optcol h4{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--kitchen)}
-.optcol.red h4,.meals th.rg-r{color:var(--over)} .optcol.green h4,.meals th.rg-g{color:var(--ok)}
-.optcol.red .optchip{background:color-mix(in srgb,var(--over) 12%,transparent)} .optcol.green .optchip{background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.meals th.rg-r{color:var(--over)} .meals th.rg-g{color:var(--ok)}
+.optcol.colr h4{color:var(--c)} .optcol.colr .optchip{background:color-mix(in srgb,var(--c) 14%,transparent)}
+.meals td.colcell input{border-left:4px solid var(--c)}
+.meals td.colcell::before{color:var(--c)!important;font-weight:700}
 .optchips{display:flex;flex-wrap:wrap;gap:6px}
 .optchip{display:inline-flex;align-items:center;gap:2px;padding:3px 4px 3px 10px;border-radius:999px;background:color-mix(in srgb,var(--kitchen) 12%,transparent);font-size:13px}
 .optchip button{border:0;background:none;padding:0 6px;color:var(--muted);font-size:15px}
@@ -216,7 +221,7 @@ button.listname{border:0;background:none;padding:0;font:inherit;font-family:var(
 details.theme{border-top:1px dashed var(--line);padding-top:10px;margin-top:6px}
 details.theme summary{cursor:pointer;padding:4px 0}
 .meals{overflow-x:auto}
-.meals table{border-collapse:collapse;width:100%;min-width:820px;font-size:13px}
+.meals table{border-collapse:collapse;width:100%;min-width:960px;font-size:13px}
 .meals th{text-align:left;color:var(--muted);font-weight:700;padding:4px 6px}
 .meals td{padding:3px} .meals td input{width:100%}
 .meals tr.today th{color:var(--kitchen)}
@@ -654,13 +659,13 @@ function currentStack(groups){
   return (unfinished.find(s => h >= s.from && h < s.to) || unfinished.find(s => h < s.to) || unfinished[0] || {}).id;
 }
 function rgCard(date){
-  const m = M(), day = DAYS[wd(date)], plan = m.meals[day] || {}, done = (m.rg || {})[date] || {}, opts = mealOpts();
-  const n = done.R && done.G ? 2 : done.R || done.G ? 1 : 0;
-  const idea = k => { const o = opts[k]; return o.length ? o[(diffDays(date, "2026-01-01") * (k === "R" ? 3 : 7)) % o.length] : ""; };
-  const row = k => { const what = plan[k] || idea(k), on = !!done[k];
-    return `<button type="button" class="check ${on ? "on" : ""}" style="--c:var(${k === "R" ? "--over" : "--ok"})" data-act="rg" data-v="${k}" aria-pressed="${on}"><span class="box">${on ? "✓" : ""}</span><span class="nm">${MEAL_NAMES[k]}: ${esc(what) || `anything ${k === "R" ? "red" : "green"}`}${plan[k] ? "" : `<small>idea for today, any ${k === "R" ? "red" : "green"} counts</small>`}<small class="why">→ ${RG_WHY[k]}</small></span></button>`; };
-  return `<section class="card"><h3><span class="t"><i class="dot" style="background:var(--over)"></i><i class="dot" style="background:var(--ok);margin-left:-4px"></i>Today's red + green</span><span class="small muted">${n}/2</span></h3>
-    <div class="checks">${row("R")}${row("G")}</div></section>`;
+  const m = M(), day = DAYS[wd(date)], plan = m.meals[day] || {}, done = (m.rg || {})[date] || {}, opts = mealOpts(), ck = colourOf(day);
+  const slots = [["R","R"],["G","G"],["C",ck]], n = slots.filter(([k]) => done[k]).length;
+  const idea = pk => { const o = opts[pk] || []; return o.length ? o[(diffDays(date, "2026-01-01") * 7 + pk.charCodeAt(0)) % o.length] : ""; };
+  const row = ([k, pk]) => { const what = plan[k] || idea(pk), on = !!done[k], name = MEAL_NAMES[pk].toLowerCase();
+    return `<button type="button" class="check ${on ? "on" : ""}" style="--c:var(${COL_VAR[pk]})" data-act="rg" data-v="${k}" aria-pressed="${on}"><span class="box">${on ? "✓" : ""}</span><span class="nm">${MEAL_NAMES[pk]}: ${esc(what) || `anything ${name}`}${plan[k] ? "" : `<small>idea for today, any ${name} counts</small>`}<small class="why">→ ${RG_WHY[pk]}</small></span></button>`; };
+  return `<section class="card"><h3><span class="t">${slots.map(([, pk], i) => `<i class="dot" style="background:var(${COL_VAR[pk]})${i ? ";margin-left:-4px" : ""}"></i>`).join("")}Today's colours</span><span class="small muted">${n}/3</span></h3>
+    <div class="checks">${slots.map(row).join("")}</div></section>`;
 }
 function waterCheer(before, after){ if (after <= before) return; const g = M().waterGoal;
   toast(after >= g && before < g ? "Water goal reached. Glowing skin unlocked." : "Another glass → glowing skin."); }
@@ -856,23 +861,31 @@ function viewPlan(){
   </div></div>`;
 }
 
-const MEAL_NAMES = {B:"Breakfast", L:"Lunch", D:"Dinner", R:"Red", G:"Green"};
-const MK = ["B","L","D","R","G"];
+const MEAL_NAMES = {B:"Breakfast", L:"Lunch", D:"Dinner", R:"Red", G:"Green", O:"Orange", P:"Purple", W:"White", C:"Colour of the day"};
+const MK = ["B","L","D","R","G","O","P","W"];          // option lists
+const SK = ["B","L","D","R","G","C"];                  // menu slots per day
+const COLOR_DAY = ["O","P","W","O","P","W","O"];       // Mon..Sun third colour
+const colourOf = d => COLOR_DAY[DAYS.indexOf(d)];
+const poolKey = (k, d) => k === "C" ? colourOf(d) : k;
+const COL_VAR = {R:"--over", G:"--ok", O:"--orange", P:"--purple", W:"--white"};
 // one red and one green thing a day
 const RG_DEFAULT = {
   R:["Beetroot salad","Pomegranate","Tomato salad","Red bell pepper","Watermelon","Strawberries","Red apple","Carrot-beet juice","Red cabbage slaw","Rajma"],
-  G:["Spinach (palak)","Methi","Broccoli","Cucumber salad","Green peas","Lauki","Bhindi","Moong sprouts","Mint-coriander chutney","Kiwi","Green apple"]};
-const RG_WHY = {R:"antioxidants for glowing skin", G:"iron, fibre and steady energy"};
+  G:["Spinach (palak)","Methi","Broccoli","Cucumber salad","Green peas","Lauki","Bhindi","Moong sprouts","Mint-coriander chutney","Kiwi","Green apple"],
+  O:["Carrot","Papaya","Orange","Pumpkin (kaddu)","Sweet potato","Mango","Orange bell pepper","Masoor dal","Apricot"],
+  P:["Brinjal (baingan)","Purple cabbage","Black grapes","Jamun","Plum","Black carrot kanji","Blueberries","Purple sweet potato"],
+  W:["Cauliflower","Radish (mooli)","Curd or raita","Mushrooms","Banana","Coconut","Lotus stem","Turnip","Garlic and onion"]};
+const RG_WHY = {R:"antioxidants for glowing skin", G:"iron, fibre and steady energy", O:"vitamin A for eyes and skin", P:"antioxidants for heart and memory", W:"gut health and immunity"};
 function mealOpts(){ const m = M(); m.mealOptions = m.mealOptions || {}; MK.forEach(k => { if (!Array.isArray(m.mealOptions[k])) m.mealOptions[k] = RG_DEFAULT[k] ? RG_DEFAULT[k].slice() : []; }); return m.mealOptions; }
 // pick a dish for each empty (or every) day: no repeats inside the week while options last, avoid last week's picks, never the same dish two days running
 function suggestMenu(all){
   const m = M(), opts = mealOpts();
-  if (all) m.lastMenu = Object.fromEntries(MK.map(k => [k, DAYS.map(d => m.meals[d]?.[k]).filter(Boolean)]));
-  MK.forEach(k => { const pool = opts[k] || []; if (!pool.length) return;
-    const last = new Set((m.lastMenu || {})[k] || []);
-    const used = new Set(all ? [] : DAYS.map(d => m.meals[d]?.[k]).filter(Boolean));
-    DAYS.forEach((d, i) => { m.meals[d] = m.meals[d] || {}; if (!all && m.meals[d][k]) return;
-      m.meals[d][k] = pickDish(pool, used, last, i ? m.meals[DAYS[i - 1]]?.[k] : null); used.add(m.meals[d][k]); }); });
+  if (all) m.lastMenu = Object.fromEntries(SK.map(k => [k, DAYS.map(d => m.meals[d]?.[k]).filter(Boolean)]));
+  SK.forEach(k => { const used = {}, last = new Set((m.lastMenu || {})[k] || []);
+    if (!all) DAYS.forEach(d => { const x = m.meals[d]?.[k]; if (x) (used[poolKey(k, d)] = used[poolKey(k, d)] || new Set()).add(x); });
+    DAYS.forEach((d, i) => { const pk = poolKey(k, d), pool = opts[pk] || []; m.meals[d] = m.meals[d] || {};
+      if (!pool.length || (!all && m.meals[d][k])) return; const u = used[pk] = used[pk] || new Set();
+      m.meals[d][k] = pickDish(pool, u, last, i ? m.meals[DAYS[i - 1]]?.[k] : null); u.add(m.meals[d][k]); }); });
 }
 function pickDish(pool, used, last, prev, next){
   const ok = x => x !== prev && x !== next;
@@ -902,13 +915,13 @@ function taskEditor(t){
 function viewKitchen(){
   const m = M(), td = DAYS[wd(today())], wk = addDays(today(), -wd(today())), opts = mealOpts();
   const nOpts = MK.reduce((a, k) => a + opts[k].length, 0);
-  const picks = MK.map(k => { const by = {}; DAYS.forEach(d => { const x = m.meals[d]?.[k]; if (x) (by[x] = by[x] || []).push(d); });
+  const picks = MK.map(k => { const by = {}; DAYS.forEach(d => { const x = ["O","P","W"].includes(k) ? (colourOf(d) === k ? m.meals[d]?.C : null) : m.meals[d]?.[k]; if (x) (by[x] = by[x] || []).push(d); });
     const rows = Object.entries(by); return rows.length ? `<div><h4>${MEAL_NAMES[k]}</h4><ul class="list">${rows.map(([x, ds]) => `<li><span class="lbl"><b>${esc(x)}</b></span><span class="small muted">${ds.length > 1 ? ds.length + "× · " : ""}${ds.join(", ")}</span></li>`).join("")}</ul></div>` : ""; }).join("");
-  return `${head("Kitchen", "Add the dishes you like to cook, let Tend suggest the week with one red and one green thing every day, then shop for exactly those on Saturday.")}
+  return `${head("Kitchen", "Add the dishes you like to cook, let Tend suggest the week with a red and a green every day plus orange, purple or white, then shop for exactly those on Saturday.")}
   <div class="stack">
   <section class="card"><h3><span class="t"><i class="dot" style="${C("kitchen")}"></i>My meal options</span><span class="small muted">${nOpts} dishes</span></h3>
     <p class="small muted" style="margin:0">Type a dish and press Add. To add several at once, separate them with commas, like "Poha, Upma, Idli". Tap a dish to rename it.</p>
-    <div class="optcols">${MK.map(k => `<div class="optcol ${k === "R" ? "red" : k === "G" ? "green" : ""}"><h4>${MEAL_NAMES[k]}${k === "R" || k === "G" ? " thing a day" : ""} · ${opts[k].length}</h4>
+    <div class="optcols">${MK.map(k => `<div class="optcol ${COL_VAR[k] ? "colr" : ""}" style="${COL_VAR[k] ? `--c:var(${COL_VAR[k]})` : ""}"><h4>${MEAL_NAMES[k]}${k === "R" || k === "G" ? " · every day" : COL_VAR[k] ? ` · ${DAYS.filter(d => colourOf(d) === k).join(", ")}` : ""} · ${opts[k].length}</h4>
       <div class="optchips">${opts[k].map((x, i) => S.editOpt && S.editOpt.k === k && S.editOpt.i === i
         ? `<form class="inline" data-form="opt-rename" data-k="${k}" data-i="${i}" style="width:100%"><input id="optedit" name="t" value="${esc(x)}" aria-label="Edit ${esc(x)}" required><button type="submit" class="primary">Save</button><button type="button" class="ghost" data-act="opt-edit-cancel">Cancel</button></form>`
         : `<span class="optchip"><button type="button" class="optname" data-act="opt-edit" data-k="${k}" data-v="${i}" aria-label="Edit ${esc(x)}">${esc(x)}</button><button type="button" data-act="opt-del" data-k="${k}" data-v="${i}" aria-label="Remove ${esc(x)}">×</button></span>`).join("") || `<span class="small muted">No ${MEAL_NAMES[k].toLowerCase()} options yet</span>`}</div>
@@ -916,8 +929,8 @@ function viewKitchen(){
   <div class="grid wide">
     <section class="card"><h3><span class="t"><i class="dot" style="${C("kitchen")}"></i>This week's menu</span><span class="row" style="gap:6px"><button type="button" data-act="suggest" data-v="empty" ${nOpts ? "" : "disabled"}>Fill empty days</button><button type="button" class="primary" data-act="suggest" data-v="all" ${nOpts ? "" : "disabled"}>Suggest a new week</button></span></h3>
       <p class="small muted" style="margin:0">${nOpts ? "Suggestions avoid repeating a dish within the week and skip last week's picks when there are enough options. Tap ↻ to swap one meal, or type over it." : "Add a few meal options above and Tend can suggest the whole week for you."}</p>
-      <div class="meals"><table><thead><tr><th></th><th>Breakfast</th><th>Lunch</th><th>Dinner</th><th class="rg-r">Red</th><th class="rg-g">Green</th></tr></thead><tbody>
-      ${DAYS.map(d => `<tr class="${d === td ? "today" : ""}"><th>${d}</th>${MK.map(k => `<td data-l="${MEAL_NAMES[k]}"><span class="cellwrap"><input style="flex:1;min-width:0" id="meal-${d}-${k}" data-field="meal" data-d="${d}" data-k="${k}" value="${esc(m.meals[d]?.[k])}" aria-label="${d} ${MEAL_NAMES[k]}">${opts[k].length ? `<button type="button" data-act="reroll" data-d="${d}" data-k="${k}" aria-label="Swap ${d} ${MEAL_NAMES[k]}">↻</button>` : ""}</span></td>`).join("")}</tr>`).join("")}
+      <div class="meals"><table><thead><tr><th></th><th>Breakfast</th><th>Lunch</th><th>Dinner</th><th class="rg-r">Red</th><th class="rg-g">Green</th><th>Colour of the day</th></tr></thead><tbody>
+      ${DAYS.map(d => `<tr class="${d === td ? "today" : ""}"><th>${d}</th>${SK.map(k => `<td data-l="${MEAL_NAMES[poolKey(k, d)]}" style="${COL_VAR[poolKey(k, d)] ? `--c:var(${COL_VAR[poolKey(k, d)]})` : ""}" class="${COL_VAR[poolKey(k, d)] ? "colcell" : ""}"><span class="cellwrap"><input style="flex:1;min-width:0" id="meal-${d}-${k}" data-field="meal" data-d="${d}" data-k="${k}" value="${esc(m.meals[d]?.[k])}" aria-label="${d} ${MEAL_NAMES[poolKey(k, d)]}" placeholder="${k === "C" ? MEAL_NAMES[colourOf(d)] : ""}">${opts[poolKey(k, d)].length ? `<button type="button" data-act="reroll" data-d="${d}" data-k="${k}" aria-label="Swap ${d} ${MEAL_NAMES[poolKey(k, d)]}">↻</button>` : ""}</span></td>`).join("")}</tr>`).join("")}
       </tbody></table></div></section>
     <div class="stack">
       <section class="card"><h3><span class="t"><i class="dot" style="${C("kitchen")}"></i>What you're cooking this week</span></h3>
@@ -1229,7 +1242,7 @@ document.addEventListener("click", e => {
     case "pickday": S.pickDay = +v; draw(); break;
     case "rg": { const d = today(); m.rg = m.rg || {}; const cur = m.rg[d] = m.rg[d] || {}; cur[v] = !cur[v];
       const cut = addDays(d, -100); Object.keys(m.rg).forEach(k => { if (k < cut) delete m.rg[k]; });
-      if (cur[v]) toast(cur.R && cur.G ? "Red and green both done. Nice colourful day." : `Done! That's ${RG_WHY[v]}.`); saveMain(); break; }
+      if (cur[v]) toast(cur.R && cur.G && cur.C ? "All three colours done. A real rainbow day." : `Done! That's ${RG_WHY[v === "C" ? colourOf(DAYS[wd(d)]) : v]}.`); saveMain(); break; }
     case "pday": { m.period = m.period || {}; const nx = FLOW[(FLOW.indexOf(m.period[v] || "") + 1) % 4]; if (nx) m.period[v] = nx; else delete m.period[v]; saveMain(); break; }
     case "pmonth": { const mk = m.periodMonth || today().slice(0, 7), dt = new Date(+mk.slice(0, 4), +mk.slice(5, 7) - 1 + (+v), 1); m.periodMonth = `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}`; saveMain(); break; }
     case "cell": { const d = b.dataset.d, ex = doneOn(v, d); if (ex) removeLog(ex.id, true);
@@ -1268,7 +1281,7 @@ document.addEventListener("click", e => {
     case "suggest": suggestMenu(v === "all"); toast(v === "all" ? "Here's a fresh week. Tap ↻ to swap anything." : "Filled the empty days."); saveMain(); break;
     case "reroll": { const d = b.dataset.d, k = b.dataset.k, i = DAYS.indexOf(d); m.meals[d] = m.meals[d] || {};
       const cur = m.meals[d][k], prev = i ? m.meals[DAYS[i - 1]]?.[k] : null, next = m.meals[DAYS[i + 1]]?.[k];
-      const cands = (m.mealOptions[k] || []).filter(x => x !== cur && x !== prev && x !== next);
+      const cands = (mealOpts()[poolKey(k, d)] || []).filter(x => x !== cur && x !== prev && x !== next);
       if (!cands.length){ toast("No other dish fits here without repeating the day before or after. Add more options."); break; }
       const used = new Set(DAYS.filter(x => x !== d).map(x => m.meals[x]?.[k]).filter(Boolean));
       m.meals[d][k] = pickDish(cands, used, new Set(), null, null); saveMain(); break; }
