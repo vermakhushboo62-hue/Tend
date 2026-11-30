@@ -276,7 +276,7 @@ form.inline input{flex:1 1 140px}
 
 
 <header class="top pad"><div class="shell">
-  <div class="brand"><h1>Tend</h1><p>Your days, spread out so none of them gets crowded.</p></div>
+  <div class="brand"><h1>Tend</h1><p>Your days, spread out so none of them gets crowded. <span class="small muted">by EverydayOS</span></p></div>
   <div class="row" style="gap:8px"><div class="status" id="status"><span class="pill">Loading…</span></div><button type="button" class="ghost themebtn" id="themebtn" data-act="theme" aria-label="Change light or dark mode">Auto</button></div>
 </div></header>
 <nav class="tabs pad" aria-label="Sections"><div class="shell" id="tabs"></div></nav>
@@ -325,11 +325,8 @@ const CAT = [
   ["improv","Improv","Brain Gains","mind",7,30,{counts:false}],
   ["calls","Call family or friends","Life Admin","mind",7,30,{weekend:true}],
   ["bills","Bills and budget check","Life Admin","mind",30,30],
-  ["kitty","Kitty Daily","Side Quest HQ","quest",1,20,{stack:"proj",prep:["Check the day's expenses",5,0]}],
-  ["lbh","Low Battery Human","Side Quest HQ","quest",1,60,{stack:"proj"}],
-  ["kinora","Kinora","Side Quest HQ","quest",1,50,{stack:"proj"}],
-  ["boo","Boo Terraces","Side Quest HQ","quest",2,30,{stack:"proj",slot:{type:"alt",p:1}}],
-  ["kinorarev","Kinora review","Side Quest HQ","quest",7,50,{slot:{type:"days",d:[4]},sub:"every Friday"}],
+  ["project","Time on your own project","Side Quest HQ","quest",1,45,{stack:"proj"}],
+  ["projrev","Weekly project review","Side Quest HQ","quest",7,30,{slot:{type:"days",d:[4]},sub:"every Friday"}],
   ["bfprep","Breakfast prep","Chop Shop","kitchen",1,30,{stack:"kday"}],
   ["smoothie","Smoothie","Chop Shop","kitchen",2,10,{stack:"kday",prepStack:"knight",slot:{type:"alt",p:0},prep:["Night soaking for tomorrow's smoothie",5,1]}],
   ["lunchprep","Lunch prep","Chop Shop","kitchen",1,50,{stack:"kday"}],
@@ -371,8 +368,7 @@ const MOTIVE = {
   haircut:"a fresh new look", pedicure:"soft, happy feet", health:"peace of mind for the whole year", breath:"calm nerves before the day starts",
   bubbles:"pure relaxation, you earned it", reading:"a quiet mind and better sleep", plan:"tomorrow already sorted", tedx:"one new idea this week",
   improv:"confidence and quick thinking", calls:"people who love you hear from you", bills:"no money surprises",
-  kitty:"Kitty Daily grows a little today", lbh:"Low Battery Human moves forward", kinora:"Kinora moves forward", boo:"Boo Terraces moves forward",
-  kinorarev:"a clear view of your progress", bfprep:"good fuel for the morning", smoothie:"vitamins and glowing skin", lunchprep:"home food and steady energy",
+  project:"your own project moves forward", projrev:"a clear view of your progress", bfprep:"good fuel for the morning", smoothie:"vitamins and glowing skin", lunchprep:"home food and steady energy",
   dinnerprep:"a warm home-cooked dinner", dishes:"waking up to a clean kitchen", menu:"no 'what to cook' stress all week", veggies:"a fridge full of fresh food",
   restock:"no running out of anything", foodprep:"weekday meals in half the time", fridge:"fresh food, nothing wasted", zone:"a calm, clean home",
   trash:"a fresh-smelling home", washdeep:"sparkling washrooms", plants:"happy green plants", laundry:"fresh clothes always ready", ironing:"crisp clothes, no morning rush",
@@ -383,11 +379,11 @@ const MOTIVE = {
   movie:"your reward for the week", picnic:"sunshine and fresh air", trip:"memories to keep",
 };
 const motive = t => MOTIVE[t.id] || "one less thing on your mind";
-const ZONES_DEFAULT = ["Kitchen, dining room, hall and 2 balconies", "All 4 rooms and the terrace", "3 washrooms and 2 balconies"];
+const ZONES_DEFAULT = ["Kitchen, dining and living room", "Bedrooms", "Bathrooms and balcony"];
 // two weeks, Monday to Saturday: every space comes round once a fortnight (kitchen twice), Sunday off
 const ROTATION_DEFAULT = [
-  "Kitchen", "Bedroom", "Washrooms 1 and 2", "Hall", "Guest room", "Balconies 1 and 2",
-  "Kitchen and dining room", "Lounge", "Washroom 3", "Dining room and entrance", "Fourth room", "Balconies 3 and 4, terrace"];
+  "Kitchen", "Main bedroom", "Bathrooms", "Living room", "Second bedroom", "Balcony",
+  "Kitchen and dining area", "Living room", "Bathrooms", "Dining area and entrance", "Spare room or study", "Balcony and windows"];
 const FREQS = [[1,"Daily"],[2,"Alternate days"],[3,"Every 3 days"],[7,"Weekly"],[14,"Every 2 weeks"],[15,"Every 15 days"],[30,"Monthly"],[60,"Every 2 months"],[91,"Every 3 months"],[182,"Every 6 months"],[365,"Yearly"]];
 const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const START = "2026-11-02", H = 364;
@@ -449,8 +445,8 @@ const hiddenArea = a => (M().hidden || []).includes(a);
 const TASKS = () => ALL().filter(t => !hiddenArea(t.area) && !t.off);
 const task = id => ALL().find(t => t.id === id) || {id, label:id.replace(/:prep$/, " prep"), area:"home", min:0, theme:""};
 
-const LS_KEY = "tend.v3";
-function loadLocal(){ try { const raw = localStorage.getItem(LS_KEY); if (raw){ const d = JSON.parse(raw); S.main = Object.assign(defaults(), d.main || {}); S.logs = d.logs || []; } } catch(e){} }
+const LS_KEY = "everydayos.tend.v1";
+function loadLocal(){ try { const raw = localStorage.getItem(LS_KEY); if (raw){ const d = JSON.parse(raw); S.main = Object.assign(defaults(), d.main || {}); S.logs = d.logs || []; if (S.main.setupDone === undefined) S.main.setupDone = true; } } catch(e){} }
 function saveLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify({main:S.main, logs:S.logs})); } catch(e){} }
 let writing = false, dirty = false;
 async function flushMain(){
@@ -598,7 +594,9 @@ function drawStatus(){
 }
 function draw(){
   const a = document.activeElement, keepId = a && a.id, sel = a && "selectionStart" in a ? [a.selectionStart, a.selectionEnd] : null;
-  fresh(); drawTabs(); drawStatus();
+  fresh(); drawStatus();
+  if (!S.demo && S.mode === "local" && !M().setupDone){ $("#tabs").innerHTML = ""; $("#view").innerHTML = viewSetup(); return; }
+  drawTabs();
   $("#view").innerHTML = ({today:viewToday, daily:viewDaily, week:viewWeek, plan:viewPlan, kitchen:viewKitchen, host:viewHost, fun:viewFun, insights:viewInsights, lists:viewLists}[S.tab] || viewToday)();
   if (keepId){ const n = document.getElementById(keepId); if (n && n !== a){ n.focus(); if (sel && n.setSelectionRange) try { n.setSelectionRange(sel[0], sel[1]); } catch(e){} } }
   tick();
@@ -684,6 +682,40 @@ function capCard(p){
   return `<section class="card capbar"><div class="row between"><b>Chores and self-care</b><span class="small muted num">${fmtMin(done)} done of ${fmtMin(p.counted)} planned · limit ${M().cap} h</span></div>
     <div class="meter" style="${C("temple")}"><i class="${p.counted > cap ? "over" : ""}" style="width:${Math.min(100, p.counted / cap * 100)}%"></i></div>
     <div class="small muted">${p.counted > cap ? `Today runs ${fmtMin(p.counted - cap)} over your limit. Tap "Later" on anything that can wait.` : `${fmtMin(cap - p.counted)} of breathing room today.`} Projects, meals and fun add ${fmtMin(other)} on top and don't count toward the limit.${M().showDaily ? "" : ` The planned time includes about ${fmtMin(daily)} of daily routines that are hidden from your list.`}</div></section>`;
+}
+// first run: the buyer picks which parts of Tend they want, so nobody starts with someone else's routine
+const SETUP_PICKS = [
+  ["Sweat Squad", "Move", "Skipping, cycling, a walk, stretches", true],
+  ["Zen Den", "Calm", "Breathing, reading, planning tomorrow", true],
+  ["Glow Up Lab", "Skin and hair", "Face routines, hair spa", false],
+  ["Snip & Polish", "Grooming and check-ups", "Nails, haircut, a yearly health check", false],
+  ["Meds", "Medicines", "A morning and a night reminder", false],
+  ["Chop Shop", "Kitchen", "Breakfast, lunch and dinner prep, dishes", true],
+  ["Supply Run", "Weekly shopping", "Menu, veggies and restock, all on Saturday", true],
+  ["Sparkle Squad", "Cleaning", "One space a day, trash, a weekly deep clean", true],
+  ["Fluff & Fold", "Laundry and linen", "Washing, ironing, bed covers", true],
+  ["The Big Shuffle", "Big jobs", "Dusting, appliance service, festival clean", false],
+  ["Green Thumb Club", "Plants and garden", "Daily watering, monthly garden jobs", false],
+  ["Life Admin", "Life admin", "Bills check, calls with family", true],
+  ["Brain Gains", "Learning", "A talk or a class each week", false],
+  ["Side Quest HQ", "Your own project", "Daily time on something that's yours", false],
+  ["Joy Ride", "Fun", "A weekly movie, picnics, trips", true],
+];
+function viewSetup(){
+  const m = M();
+  return `<section class="card stack" style="gap:14px;max-width:720px">
+    <div><h2 style="margin:0 0 4px">Welcome to Tend</h2><p class="muted" style="margin:0">Pick the parts of life you want Tend to look after. You can switch any task on or off later in Plan.</p></div>
+    <form class="stack" data-form="setup" style="gap:14px">
+      <fieldset style="border:0;padding:0;margin:0"><legend class="small" style="font-weight:700;margin-bottom:8px">What should Tend help with?</legend>
+        <div class="stack" style="gap:8px">${SETUP_PICKS.map(([th, label, hint, on], i) => `<label class="row" for="su-${i}" style="gap:10px;align-items:flex-start"><input id="su-${i}" type="checkbox" name="theme" value="${esc(th)}" ${on ? "checked" : ""}><span><b>${esc(label)}</b><br><span class="small muted">${esc(hint)}</span></span></label>`).join("")}</div>
+      </fieldset>
+      <label class="field" for="su-cap">Time for routines on a normal day
+        <select id="su-cap" name="cap">${[1,2,3,4,5,6].map(h => `<option value="${h}" ${h === 3 ? "selected" : ""}>${h} hour${h === 1 ? "" : "s"}</option>`).join("")}</select></label>
+      <label class="field" for="su-water">Water goal
+        <select id="su-water" name="water">${[1.5,2,2.5,3].map(l => `<option value="${l}" ${l === 2.5 ? "selected" : ""}>${l} litres</option>`).join("")}</select></label>
+      <p class="small muted" style="margin:0">Everything you add is saved on this phone only. EverydayOS never sees it. To keep a copy, use Plan → Settings → Download a backup.</p>
+      <div class="row" style="gap:8px"><button type="submit" class="primary">Start my plan</button></div>
+    </form></section>`;
 }
 function viewToday(){
   const date = today(), p = planFor(date), groups = {}, also = [], showDaily = !!M().showDaily;
@@ -1349,6 +1381,11 @@ document.addEventListener("submit", e => {
     o._days = days; m.over[id] = o;
     if (changedWhen){ delete m.slots[id]; if (before.bundle) delete m.slots["b:" + before.bundle]; }
     S.editTask = null; fresh(); respread(false); toast(`Saved. ${label}: ${slotText(task(id)).toLowerCase()}.`); }
+  else if (k === "setup"){ const picks = fd.getAll("theme").map(String);
+    if (!picks.length){ toast("Pick at least one thing for Tend to look after."); return; }
+    m.over = {}; CAT.forEach(x => { if (!picks.includes(x.theme)) m.over[x.id] = {off:true}; });
+    m.cap = Math.max(1, Math.min(8, +fd.get("cap") || 3)); m.waterGoal = Math.round((+fd.get("water") || 2.5) * 1000);
+    m.slots = {}; m.setupDone = true; fresh(); respread(false); toast("Your plan is ready. Start with Today."); S.tab = "today"; setTimeout(() => window.scrollTo(0, 0), 0); }
   else if (k === "list-rename" && t){ const l = (m.lists || []).find(x => x.id === form.dataset.l); if (l) l.name = t.slice(0, 50); S.editList = null; saveMain(); return; }
   else if (k === "li-rename" && t){ const l = (m.lists || []).find(x => x.id === form.dataset.l), it = l && l.items.find(x => x.id === form.dataset.v); if (it) it.t = t; S.editItem = null; saveMain(); return; }
   else if (k === "list-new" && t){ m.lists = m.lists || []; const id = uidGen(); m.lists.unshift({id, name:t.slice(0, 50), items:[]}); saveMain(); document.getElementById("li-" + id)?.focus(); return; }
